@@ -1,167 +1,302 @@
 import React from 'react';
-import {
-  Trash2,
-  Leaf,
-  Clock,
-  Sparkles,
-  ImagePlus,
-} from 'lucide-react';
-import type { PredictionResponse } from '../../types/waste';
-import { CategoryBadge } from '../common/Badge';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Trash2, Sparkles, Leaf, RotateCcw, CheckCircle2 } from 'lucide-react-native';
+import { Colors } from '../../constants/colors';
+import { CategoryBadge } from '../common/CategoryBadge';
 import { getCategoryInfo } from '../../constants/wasteCategories';
+import type { PredictionResponse } from '../../types/waste';
 
 interface DetectionResultCardProps {
   result: PredictionResponse;
-  onSelectNew: () => void;
-  onClear: () => void;
+  onReset: () => void;
 }
 
 export const DetectionResultCard: React.FC<DetectionResultCardProps> = ({
   result,
-  onSelectNew,
-  onClear,
+  onReset,
 }) => {
-  const catInfo = getCategoryInfo(result.primary_category);
-  const confidencePercent = Math.round(result.confidence * 100);
+  const info = getCategoryInfo(result.primary_category);
+  const confidencePct = Math.round(result.confidence * 100);
 
-  // Chọn màu cho thanh tiến trình confidence
   const confidenceColor =
-    confidencePercent >= 90
-      ? 'bg-emerald-500'
-      : confidencePercent >= 75
-      ? 'bg-amber-500'
-      : 'bg-rose-500';
+    confidencePct >= 90
+      ? Colors.primary
+      : confidencePct >= 75
+      ? Colors.warning
+      : Colors.danger;
 
   return (
-    <div className="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/90 shadow-sm space-y-6">
-      {/* Header Result */}
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-5 border-b border-slate-100">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
-              Kết quả phân loại
-            </span>
-            <CategoryBadge category={result.primary_category} size="sm" showBinIndicator />
-          </div>
-          <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-            {result.primary_label}
-          </h3>
-        </div>
+    <View style={styles.card}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerTitleArea}>
+          <CategoryBadge category={result.primary_category} size="md" />
+          <Text style={styles.primaryLabel}>{result.primary_label}</Text>
+        </View>
 
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onSelectNew}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer">
-            <ImagePlus size={16} /> Chọn ảnh mới
-          </button>
-          <button type="button" onClick={onClear}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer">
-            Xóa khỏi màn hình
-          </button>
-        </div>
-      </div>
+        <TouchableOpacity style={styles.resetButton} onPress={onReset} activeOpacity={0.8}>
+          <RotateCcw size={16} color={Colors.textMuted} />
+          <Text style={styles.resetButtonText}>Đổi ảnh</Text>
+        </TouchableOpacity>
+      </View>
 
-      {/* Confidence Meter */}
-      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
-        <div className="flex items-center justify-between text-sm font-bold">
-          <span className="flex items-center gap-2 text-slate-700">
-            <Sparkles size={16} className="text-amber-500" />
-            Độ tin cậy của mô hình (Confidence)
-          </span>
-          <span className="text-slate-900 font-black text-lg">
-            {confidencePercent}%
-          </span>
-        </div>
-        <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-700 ${confidenceColor}`}
-            style={{ width: `${confidencePercent}%` }}
+      {/* Confidence Bar */}
+      <View style={styles.confidenceBox}>
+        <View style={styles.confidenceRow}>
+          <View style={styles.confidenceLabelArea}>
+            <Sparkles size={16} color={Colors.warning} />
+            <Text style={styles.confidenceTitle}>Độ tin cậy của mô hình:</Text>
+          </View>
+          <Text style={[styles.confidenceValue, { color: confidenceColor }]}>
+            {confidencePct}%
+          </Text>
+        </View>
+        <View style={styles.progressBarTrack}>
+          <View
+            style={[
+              styles.progressBarFill,
+              { width: `${confidencePct}%`, backgroundColor: confidenceColor },
+            ]}
           />
-        </div>
-        <p className="text-xs font-medium text-slate-500">
-          Dự đoán bởi mô hình học sâu YOLO với độ chính xác cao
-        </p>
-      </div>
+        </View>
+      </View>
 
-      {/* Hướng dẫn xử lý và màu nhận diện */}
-      <div
-        className="p-5 rounded-2xl border flex items-start gap-4 transition-all"
-        style={{
-          backgroundColor: `${catInfo.binHex}12`, // 7% tint
-          borderColor: `${catInfo.binHex}40`,
-        }}
+      {/* Bin Guide */}
+      <View
+        style={[
+          styles.guideBox,
+          {
+            backgroundColor: `${info.binHex}15`,
+            borderColor: `${info.binHex}35`,
+          },
+        ]}
       >
-        <div
-          className="p-3 rounded-2xl shrink-0 mt-0.5 shadow-xs"
-          style={{ backgroundColor: catInfo.binHex }}
-        >
-          <Trash2 size={24} color={catInfo.key === 'styrofoam' ? '#334155' : '#FFFFFF'} />
-        </div>
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-extrabold text-base text-slate-900">
-              Màu nhận diện:
-            </span>
-            <span
-              className="text-xs sm:text-sm font-bold px-3 py-0.5 rounded-lg shadow-2xs"
-              style={{ backgroundColor: catInfo.binHex, color: catInfo.key === 'styrofoam' ? '#334155' : '#FFFFFF' }}
-            >
-              {catInfo.binColorName}
-            </span>
-          </div>
-          <p className="text-sm font-medium text-slate-700 leading-relaxed">
-            {result.treatment_guide || catInfo.defaultGuide}
-          </p>
-        </div>
-      </div>
+        <View style={[styles.guideIconWrap, { backgroundColor: info.binHex }]}>
+          <Trash2 size={22} color="#FFFFFF" />
+        </View>
+        <View style={styles.guideContent}>
+          <Text style={styles.guideTitle}>Quy chuẩn phân loại:</Text>
+          <Text style={[styles.guideBinName, { color: info.binHex }]}>
+            {info.binColorName}
+          </Text>
+          <Text style={styles.guideText}>
+            {result.treatment_guide || info.defaultGuide}
+          </Text>
+        </View>
+      </View>
 
-      {/* Environmental Impact note */}
-      {catInfo.environmentalImpact && (
-        <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-sm text-emerald-950 font-medium">
-          <Leaf size={20} className="text-emerald-600 shrink-0 mt-0.5" />
-          <div className="leading-relaxed">
-            <span className="font-extrabold text-emerald-900">Tác động môi trường: </span>
-            <span>{catInfo.environmentalImpact}</span>
-          </div>
-        </div>
+      {/* Environmental Impact */}
+      {info.environmentalImpact && (
+        <View style={styles.impactBox}>
+          <Leaf size={18} color={Colors.primary} style={styles.impactIcon} />
+          <Text style={styles.impactText}>
+            <Text style={styles.impactBold}>Ý nghĩa môi trường: </Text>
+            {info.environmentalImpact}
+          </Text>
+        </View>
       )}
 
-      {/* Danh sách các vật thể phát hiện trong ảnh (Multi-object detection) */}
-      {result.predictions && result.predictions.length > 0 && (
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-600">
-            <span>Tất cả vật thể phát hiện ({result.predictions.length})</span>
-          </div>
-
-          <div className="space-y-3">
-            {result.predictions.map((pred, i) => {
-              const info = getCategoryInfo(pred.category);
-              return (
-                <div key={pred.id || i} className="p-4 border border-slate-200 rounded-2xl space-y-3"
-                  style={{ borderLeftWidth: 4, borderLeftColor: info.chartColor }}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-slate-900">#{i + 1} {pred.label}</span>
-                      <CategoryBadge category={pred.category} size="sm" />
-                    </div>
-                    <span className="font-extrabold text-slate-800">{(pred.confidence * 100).toFixed(1)}%</span>
-                  </div>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    <span className="font-bold">Hướng dẫn xử lý: </span>
-                    {pred.treatment_guide || info.defaultGuide}
-                  </p>
-                  {pred.bbox && <p className="font-mono text-xs text-slate-500">Box: [{pred.bbox.join(', ')}]</p>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      {/* Detected Objects List (if multi-object) */}
+      {result.predictions && result.predictions.length > 1 && (
+        <View style={styles.objectsList}>
+          <Text style={styles.objectsTitle}>
+            Tất cả đối tượng phát hiện ({result.predictions.length}):
+          </Text>
+          {result.predictions.map((pred, i) => (
+            <View key={pred.id || i} style={styles.objectItem}>
+              <View style={styles.objectItemLeft}>
+                <CheckCircle2 size={16} color={Colors.primary} />
+                <Text style={styles.objectLabel}>{pred.label}</Text>
+              </View>
+              <Text style={styles.objectConfidence}>
+                {Math.round(pred.confidence * 100)}%
+              </Text>
+            </View>
+          ))}
+        </View>
       )}
-
-      {/* Timestamp */}
-      <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-500 pt-2 border-t border-slate-100 font-medium">
-        <Clock size={15} />
-        <span>Thời gian nhận diện: {result.timestamp}</span>
-      </div>
-    </div>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+    marginTop: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  headerTitleArea: {
+    flex: 1,
+    marginRight: 10,
+    gap: 6,
+  },
+  primaryLabel: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: Colors.text,
+    letterSpacing: -0.3,
+  },
+  resetButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  resetButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textMuted,
+  },
+  confidenceBox: {
+    backgroundColor: Colors.background,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 16,
+  },
+  confidenceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  confidenceLabelArea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  confidenceTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  confidenceValue: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  progressBarTrack: {
+    height: 8,
+    backgroundColor: Colors.border,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  guideBox: {
+    flexDirection: 'row',
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 12,
+    marginBottom: 14,
+  },
+  guideIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  guideContent: {
+    flex: 1,
+  },
+  guideTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+  },
+  guideBinName: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  guideText: {
+    fontSize: 13,
+    color: Colors.text,
+    lineHeight: 19,
+    fontWeight: '500',
+  },
+  impactBox: {
+    flexDirection: 'row',
+    backgroundColor: Colors.primaryBg,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.primaryBorder,
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  impactIcon: {
+    marginTop: 2,
+  },
+  impactText: {
+    flex: 1,
+    fontSize: 12,
+    color: Colors.primaryDark,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  impactBold: {
+    fontWeight: '800',
+  },
+  objectsList: {
+    marginTop: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  objectsTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  objectItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  objectItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  objectLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  objectConfidence: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+});

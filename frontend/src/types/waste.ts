@@ -18,7 +18,6 @@ export interface WasteCategoryInfo {
   chartColor: string;
   binColorName: string;
   binHex: string;
-  iconName: string;
   defaultGuide: string;
   environmentalImpact?: string;
 }
@@ -27,8 +26,8 @@ export interface DetectedObject {
   id?: string | number;
   label: string;
   category: WasteCategoryKey;
-  confidence: number; // 0.0 to 1.0 (hoặc 0 to 100)
-  bbox?: [number, number, number, number]; // [x_min, y_min, x_max, y_max] pixel coordinates or [x, y, w, h]
+  confidence: number; // 0.0 - 1.0
+  bbox?: [number, number, number, number]; // [x_min, y_min, x_max, y_max]
   treatment_guide?: string;
 }
 
@@ -36,7 +35,7 @@ export interface PredictionResponse {
   id: number | string;
   timestamp: string;
   original_image_url: string;
-  processed_image_url?: string; // Ảnh có vẽ bounding box sẵn từ Backend
+  processed_image_url?: string;
   primary_label: string;
   primary_category: WasteCategoryKey;
   confidence: number;
@@ -52,8 +51,8 @@ export interface HistoryItem {
   category: WasteCategoryKey;
   confidence: number;
   created_at: string;
-  predictions?: DetectedObject[];
   treatment_guide?: string;
+  predictions?: DetectedObject[];
 }
 
 export interface HistoryListResponse {
@@ -83,12 +82,4 @@ export interface DashboardStatsResponse {
   today_scans: number;
   category_counts: CategoryStat[];
   time_series: TimeSeriesStat[];
-}
-
-export interface HistoryFilterParams {
-  category?: string;
-  search?: string;
-  sortBy?: 'newest' | 'oldest' | 'confidence';
-  page?: number;
-  limit?: number;
 }

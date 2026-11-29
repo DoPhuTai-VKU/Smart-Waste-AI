@@ -1,142 +1,121 @@
 import type { WasteCategoryInfo, WasteCategoryKey } from '../types/waste';
 
-/**
- * Bảy waste categories tương ứng với bảy detection classes của YOLO.
- * Màu chỉ dùng để nhận diện vật liệu trên giao diện, không quy định màu thùng rác.
- * Cấu hình tập trung tại đây giúp ứng dụng linh hoạt, không hardcode ở các component.
- */
 export const DEFAULT_WASTE_CATEGORIES: Record<string, WasteCategoryInfo> = {
-  plastic: {
-    key: 'plastic',
-    labelVi: 'Nhựa',
-    labelEn: 'Plastic',
-    badgeBg: 'bg-blue-50',
-    badgeText: 'text-blue-700',
-    badgeBorder: 'border-blue-200',
-    chartColor: '#3B82F6',
-    binColorName: 'Màu nhận diện nhựa',
-    binHex: '#3B82F6',
-    iconName: 'Package',
-    defaultGuide: 'Làm sạch, để khô và phân loại theo khả năng thu gom tại địa phương.',
-    environmentalImpact: 'Nhựa mất từ 450 - 1000 năm để phân hủy nếu chôn lấp.',
-  },
-  paper: {
-    key: 'paper',
-    labelVi: 'Giấy',
-    labelEn: 'Paper',
-    badgeBg: 'bg-amber-50',
-    badgeText: 'text-amber-800',
-    badgeBorder: 'border-amber-200',
-    chartColor: '#C4A484',
-    binColorName: 'Màu nhận diện giấy',
-    binHex: '#C4A484',
-    iconName: 'FileText',
-    defaultGuide: 'Giữ khô và sạch; tách phần dính dầu hoặc vật liệu khác.',
-    environmentalImpact: 'Tái chế 1 tấn giấy cứu được 17 cây xanh và tiết kiệm 26.000 lít nước.',
-  },
-  metal: {
-    key: 'metal',
-    labelVi: 'Kim loại',
-    labelEn: 'Metal',
-    badgeBg: 'bg-slate-100',
-    badgeText: 'text-slate-700',
-    badgeBorder: 'border-slate-300',
-    chartColor: '#9CA3AF',
-    binColorName: 'Màu nhận diện kim loại',
-    binHex: '#9CA3AF',
-    iconName: 'ShieldAlert',
-    defaultGuide: 'Làm sạch lon, hộp; chú ý cạnh sắc.',
-    environmentalImpact: 'Kim loại có thể tái chế vô hạn lần mà không giảm chất lượng.',
+  'banana-peel': {
+    key: 'banana-peel',
+    labelVi: 'Vỏ chuối',
+    labelEn: 'Banana Peel',
+    badgeBg: '#FEF9C3', // yellow-100
+    badgeText: '#854D0E', // yellow-800
+    badgeBorder: '#FDE047', // yellow-300
+    chartColor: '#D4A017',
+    binColorName: 'Hữu cơ (Ủ phân)',
+    binHex: '#D4A017',
+    defaultGuide: 'Thu gom riêng cùng rác hữu cơ; có thể ủ phân vi sinh hoặc phục vụ chăn nuôi.',
+    environmentalImpact: 'Vỏ chuối phân hủy nhanh, tạo thành nguồn dinh dưỡng quý giá cho đất.',
   },
   glass: {
     key: 'glass',
     labelVi: 'Thủy tinh',
     labelEn: 'Glass',
-    badgeBg: 'bg-emerald-50',
-    badgeText: 'text-emerald-700',
-    badgeBorder: 'border-emerald-200',
+    badgeBg: '#ECFDF5', // emerald-50
+    badgeText: '#065F46', // emerald-800
+    badgeBorder: '#A7F3D0', // emerald-200
     chartColor: '#67C5B5',
-    binColorName: 'Màu nhận diện thủy tinh',
+    binColorName: 'Tái chế thủy tinh',
     binHex: '#67C5B5',
-    iconName: 'Wine',
-    defaultGuide: 'Rửa sạch; bọc và thu gom riêng mảnh vỡ.',
-    environmentalImpact: 'Thủy tinh cần hơn 1 triệu năm để tự phân hủy trong tự nhiên.',
+    defaultGuide: 'Rửa sạch cặn bẩn, bọc và thu gom riêng mảnh vỡ để tránh gây thương tích.',
+    environmentalImpact: 'Thủy tinh có thể tái chế vô số lần mà không suy giảm chất lượng.',
   },
-  'banana-peel': {
-    key: 'banana-peel',
-    labelVi: 'Vỏ chuối',
-    labelEn: 'Banana Peel',
-    badgeBg: 'bg-yellow-50',
-    badgeText: 'text-yellow-800',
-    badgeBorder: 'border-yellow-200',
-    chartColor: '#D4A017',
-    binColorName: 'Màu nhận diện vỏ chuối',
-    binHex: '#D4A017',
-    iconName: 'Apple',
-    defaultGuide: 'Thu gom riêng cùng rác hữu cơ; có thể ủ phân nếu phù hợp.',
-    environmentalImpact: 'Vỏ chuối có thể trở thành nguyên liệu ủ phân hữu cơ.',
+  metal: {
+    key: 'metal',
+    labelVi: 'Kim loại',
+    labelEn: 'Metal',
+    badgeBg: '#F1F5F9', // slate-100
+    badgeText: '#334155', // slate-700
+    badgeBorder: '#CBD5E1', // slate-300
+    chartColor: '#9CA3AF',
+    binColorName: 'Tái chế kim loại',
+    binHex: '#9CA3AF',
+    defaultGuide: 'Làm sạch lon hoặc hộp thực phẩm; cẩn thận với các cạnh sắc nhọn.',
+    environmentalImpact: 'Tái chế kim loại tiết kiệm tới 95% năng lượng so với sản xuất từ quặng.',
   },
   'orange-peel': {
     key: 'orange-peel',
     labelVi: 'Vỏ cam',
     labelEn: 'Orange Peel',
-    badgeBg: 'bg-orange-50',
-    badgeText: 'text-orange-700',
-    badgeBorder: 'border-orange-200',
+    badgeBg: '#FFEDD5', // orange-100
+    badgeText: '#9A3412', // orange-800
+    badgeBorder: '#FDBA74', // orange-300
     chartColor: '#F97316',
-    binColorName: 'Màu nhận diện vỏ cam',
+    binColorName: 'Hữu cơ (Ủ phân)',
     binHex: '#F97316',
-    iconName: 'Apple',
-    defaultGuide: 'Thu gom cùng rác hữu cơ; bỏ tem, bao bì trước khi ủ phân.',
-    environmentalImpact: 'Thu gom riêng vỏ cam giúp tận dụng nguyên liệu hữu cơ.',
+    defaultGuide: 'Thu gom cùng rác hữu cơ; bóc bỏ tem dán hoặc bao bì trước khi ủ phân.',
+    environmentalImpact: 'Rác vỏ trái cây giúp cải tạo độ mùn và độ ẩm sinh học cho đất.',
+  },
+  paper: {
+    key: 'paper',
+    labelVi: 'Giấy / Bìa',
+    labelEn: 'Paper',
+    badgeBg: '#FEF3C7', // amber-100
+    badgeText: '#92400E', // amber-800
+    badgeBorder: '#FCD34D', // amber-300
+    chartColor: '#C4A484',
+    binColorName: 'Tái chế giấy',
+    binHex: '#C4A484',
+    defaultGuide: 'Giữ giấy khô ráo và phẳng phiu; tách bỏ phần dính dầu mỡ hoặc băng keo nilon.',
+    environmentalImpact: 'Tái chế 1 tấn giấy bảo vệ được 17 cây xanh và tiết kiệm 26.000 lít nước.',
+  },
+  plastic: {
+    key: 'plastic',
+    labelVi: 'Rác nhựa',
+    labelEn: 'Plastic',
+    badgeBg: '#EFF6FF', // blue-50
+    badgeText: '#1E40AF', // blue-800
+    badgeBorder: '#BFDBFE', // blue-200
+    chartColor: '#3B82F6',
+    binColorName: 'Tái chế nhựa',
+    binHex: '#3B82F6',
+    defaultGuide: 'Rửa sạch bên trong, để ráo và nén dẹp để giảm thể tích trước khi bỏ vào thùng tái chế.',
+    environmentalImpact: 'Rác nhựa mất từ 450 đến 1.000 năm để tự phân hủy trong tự nhiên.',
   },
   styrofoam: {
     key: 'styrofoam',
     labelVi: 'Xốp EPS',
     labelEn: 'Styrofoam',
-    badgeBg: 'bg-slate-100',
-    badgeText: 'text-slate-700',
-    badgeBorder: 'border-slate-300',
+    badgeBg: '#F8FAFC', // slate-50
+    badgeText: '#475569', // slate-600
+    badgeBorder: '#E2E8F0', // slate-200
     chartColor: '#E5E7EB',
-    binColorName: 'Màu nhận diện xốp EPS',
-    binHex: '#E5E7EB',
-    iconName: 'Package',
-    defaultGuide: 'Giữ sạch, khô; kiểm tra điểm thu gom chuyên biệt, không mặc định bỏ chung với nhựa tái chế.',
-    environmentalImpact: 'Xốp EPS khó thu gom tái chế trong nhiều hệ thống địa phương.',
+    binColorName: 'Xốp EPS chuyên biệt',
+    binHex: '#94A3B8',
+    defaultGuide: 'Giữ sạch và khô; gửi tới điểm thu gom chuyên biệt, không bỏ chung với nhựa tái chế thông thường.',
+    environmentalImpact: 'Xốp EPS chiếm thể tích chôn lấp rất lớn và cực kỳ khó phân hủy sinh học.',
   },
 };
 
-/**
- * Fallback mặc định cho các nhóm rác mới hoặc chưa định nghĩa
- */
 export const FALLBACK_CATEGORY: WasteCategoryInfo = {
   key: 'other',
   labelVi: 'Khác / Hỗn hợp',
-  labelEn: 'Other / Mixed',
-  badgeBg: 'bg-purple-50',
-  badgeText: 'text-purple-700',
-  badgeBorder: 'border-purple-200',
+  labelEn: 'Other',
+  badgeBg: '#F3E8FF',
+  badgeText: '#6B21A8',
+  badgeBorder: '#D8B4FE',
   chartColor: '#8B5CF6',
-  binColorName: 'Màu nhận diện khác',
+  binColorName: 'Thùng rác chung',
   binHex: '#8B5CF6',
-  iconName: 'Trash2',
-  defaultGuide: 'Vui lòng kiểm tra lại chất liệu hoặc liên hệ điểm thu gom rác thải địa phương.',
-  environmentalImpact: 'Cần phân loại kỹ để tránh ô nhiễm thứ cấp.',
+  defaultGuide: 'Vui lòng kiểm tra lại chất liệu hoặc tham vấn đơn vị thu gom địa phương.',
+  environmentalImpact: 'Cần phân loại kỹ để tránh ô nhiễm thứ cấp các nguồn rác tái chế.',
 };
 
-/**
- * Hàm trợ giúp lấy thông tin danh mục rác, an toàn trước giá trị undefined/mới
- */
 export function getCategoryInfo(rawKey?: WasteCategoryKey | string): WasteCategoryInfo {
   if (!rawKey) return FALLBACK_CATEGORY;
   const normalized = rawKey.toLowerCase().trim();
-  
-  // Kiểm tra key chuẩn
+
   if (DEFAULT_WASTE_CATEGORIES[normalized]) {
     return DEFAULT_WASTE_CATEGORIES[normalized];
   }
 
-  // Khớp gần đúng (nếu backend trả về tên tiếng Việt hoặc tên nhãn chi tiết)
   for (const [key, info] of Object.entries(DEFAULT_WASTE_CATEGORIES)) {
     if (
       normalized.includes(key) ||
@@ -147,7 +126,6 @@ export function getCategoryInfo(rawKey?: WasteCategoryKey | string): WasteCatego
     }
   }
 
-  // Tạo dynamically nếu là nhóm mới
   return {
     ...FALLBACK_CATEGORY,
     key: rawKey,

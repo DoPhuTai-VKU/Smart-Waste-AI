@@ -1,58 +1,105 @@
 import React from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { View, Text, StyleSheet } from 'react-native';
+import { Colors } from '../../constants/colors';
 
 interface StatCardProps {
   title: string;
   value: string | number;
   subtitle?: string;
-  icon: LucideIcon;
+  icon: React.ReactNode;
   iconBgColor?: string;
-  iconColor?: string;
-  trend?: {
-    value: string;
-    isPositive?: boolean;
-  };
+  trend?: string;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
   title,
   value,
   subtitle,
-  icon: Icon,
-  iconBgColor = 'bg-emerald-50',
-  iconColor = 'text-emerald-600',
+  icon,
+  iconBgColor = Colors.primaryBg,
   trend,
 }) => {
   return (
-    <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow">
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          <p className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
-            {title}
-          </p>
-          <h3 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-none">
-            {value}
-          </h3>
-        </div>
-        <div className={`p-3.5 rounded-2xl ${iconBgColor} ${iconColor} shrink-0`}>
-          <Icon size={26} />
-        </div>
-      </div>
-
+    <View style={styles.card}>
+      <View style={styles.row}>
+        <View style={styles.content}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.value}>{value}</Text>
+        </View>
+        <View style={[styles.iconWrap, { backgroundColor: iconBgColor }]}>
+          {icon}
+        </View>
+      </View>
       {(subtitle || trend) && (
-        <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm font-medium text-slate-600">
-          <span>{subtitle}</span>
-          {trend && (
-            <span
-              className={`font-bold ${
-                trend.isPositive ? 'text-emerald-700' : 'text-amber-700'
-              }`}
-            >
-              {trend.value}
-            </span>
-          )}
-        </div>
+        <View style={styles.footer}>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {trend ? <Text style={styles.trend}>{trend}</Text> : null}
+        </View>
       )}
-    </div>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: Colors.card,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 12,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  content: {
+    flex: 1,
+    marginRight: 10,
+  },
+  title: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  value: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: Colors.text,
+    marginTop: 4,
+    letterSpacing: -0.5,
+  },
+  iconWrap: {
+    padding: 12,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    fontWeight: '500',
+  },
+  trend: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+});

@@ -1,7 +1,6 @@
 import axios from 'axios';
 import type {
   DashboardStatsResponse,
-  HistoryFilterParams,
   HistoryItem,
   HistoryListResponse,
   PredictionResponse,
@@ -12,49 +11,36 @@ import {
   generateMockPrediction,
 } from './mockData';
 
-// Cấu hình URL Backend (mặc định lấy từ biến môi trường hoặc cổng FastAPI chuẩn 8000)
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Địa chỉ mặc định tới FastAPI Backend (dùng 10.0.2.2 cho Android Emulator, localhost cho iOS/web)
+// Có thể tùy chỉnh qua biến toàn cục hoặc UI
+let API_BASE_URL = 'http://10.0.2.2:8000'; // Chuẩn cho Android Emulator kết nối máy chủ localhost
+let useMockMode = true; // Mặc định bật chế độ Mock để App chạy mượt mà độc lập
 
-// Khởi tạo bộ nhớ tạm cho Mock History trong phiên làm việc
 let mockHistoryStore: HistoryItem[] = [...INITIAL_MOCK_HISTORY];
 
-/**
- * Kiểm tra trạng thái dùng Mock API hay Backend thật
- */
-export const isMockMode = (): boolean => {
-  const stored = localStorage.getItem('SW_USE_MOCK');
-  if (stored !== null) {
-    return stored === 'true';
-  }
-  // Mặc định bật mock mode để Frontend chạy ngay, tắt khi có backend live
-  return import.meta.env.VITE_USE_MOCK !== 'false';
+export const getApiBaseUrl = () => API_BASE_URL;
+export const setApiBaseUrl = (url: string) => {
+  API_BASE_URL = url.trim().replace(/\/$/, '');
 };
 
-export const setMockMode = (enabled: boolean): void => {
-  localStorage.setItem('SW_USE_MOCK', enabled ? 'true' : 'false');
-  window.dispatchEvent(new Event('mock-mode-changed'));
+export const isMockMode = () => useMockMode;
+export const setMockMode = (enabled: boolean) => {
+  useMockMode = enabled;
 };
 
-const client = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 30000, // 30s cho inference AI
-});
+const getClient = () => {
+  return axios.create({
+    baseURL: API_BASE_URL,
+    timeout: 30000,
+  });
+};
 
 export const WasteApiService = {
-  /**
-   * Gửi ảnh để nhận diện loại rác
-   */
-  async predictWaste(file: File): Promise<PredictionResponse> {
-    if (isMockMode()) {
-      // Giả lập độ trễ mạng và tính toán YOLO (1.2s)
+  async predictWaste(imageUri: string, filename = 'waste_image.jpg'): Promise<PredictionResponse> {
+    if (useMockMode) {
       await new Promise((resolve) => setTimeout(resolve, 1200));
-
-      // Tạo URL local từ file
-      const tempUrl = URL.createObjectURL(file);
-      const mockResult = generateMockPrediction(tempUrl, file.name);
-
-      // Thêm vào danh sách lịch sử trong phiên
-      const newHistoryItem: HistoryItem = {
+      const mockResult = generateMockPrediction(imageUri);
+      mockHistoryStore.unshift({
         id: mockResult.id,
         original_image_url: mockResult.original_image_url,
         processed_image_url: mockResult.processed_image_url,
@@ -64,59 +50,61 @@ export const WasteApiService = {
         created_at: mockResult.timestamp,
         treatment_guide: mockResult.treatment_guide,
         predictions: mockResult.predictions,
-      };
-      mockHistoryStore.unshift(newHistoryItem);
-
+      });
       return mockResult;
     }
 
-    // Gửi multipart/form-data đến Backend FastAPI của Thành viên 1
     const formData = new FormData();
-    formData.append('file', file);
+    const cleanUri = imageUri.startsWith('file://') ? imageUri : `file://${imageUri}`;
+    
+    // @ts-ignore - React Native FormData expects uri, name, type
+    formData.append('file', {
+      uri: cleanUri,
+      name: filename,
+      type: 'image/jpeg',
+    });
 
-    const response = await client.post<PredictionResponse>('/api/predict', formData, {
-      timeout: 120000,
+    const response = await getClient().post<PredictionResponse>('/api/predict', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
     });
-
     return response.data;
   },
 
-  /**
-   * Lấy danh sách lịch sử nhận diện có phân trang, lọc và tìm kiếm
-   */
-  async getHistory(params: HistoryFilterParams = {}): Promise<HistoryListResponse> {
-    const { category, search, sortBy = 'newest', page = 1, limit = 9 } = params;
+  async getHistory(params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    search?: string;
+    sortBy?: 'newest' | 'oldest' | 'confidence';
+  } = {}): Promise<HistoryListResponse> {
+    const { page = 1, limit = 8, category, search, sortBy = 'newest' } = params;
 
-    if (isMockMode()) {
+    if (useMockMode) {
       await new Promise((resolve) => setTimeout(resolve, 300));
-
       let filtered = [...mockHistoryStore];
 
-      // Lọc theo loại rác
       if (category && category !== 'all') {
         filtered = filtered.filter(
           (item) => item.category.toLowerCase() === category.toLowerCase()
         );
       }
 
-      // Tìm kiếm theo tên nhãn
       if (search && search.trim()) {
         const query = search.toLowerCase().trim();
-        filtered = filtered.filter((item) =>
-          item.primary_label.toLowerCase().includes(query)
+        filtered = filtered.filter(
+          (item) =>
+            item.primary_label.toLowerCase().includes(query) ||
+            item.category.toLowerCase().includes(query)
         );
       }
 
-      // Sắp xếp
       if (sortBy === 'oldest') {
         filtered.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       } else if (sortBy === 'confidence') {
         filtered.sort((a, b) => b.confidence - a.confidence);
       } else {
-        // Mặc định newest
         filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       }
 
@@ -132,70 +120,37 @@ export const WasteApiService = {
       };
     }
 
-    const response = await client.get<HistoryListResponse>('/api/history', {
+    const response = await getClient().get<HistoryListResponse>('/api/history', {
       params,
     });
     return response.data;
   },
 
-  /**
-   * Lấy chi tiết một lần nhận diện
-   */
-  async getHistoryDetail(id: string | number): Promise<HistoryItem | null> {
-    if (isMockMode()) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      const found = mockHistoryStore.find((item) => String(item.id) === String(id));
-      return found || null;
-    }
-
-    const response = await client.get<PredictionResponse>(`/api/history/${id}`);
-    const detail = response.data;
-    return {
-      id: detail.id,
-      original_image_url: detail.original_image_url,
-      processed_image_url: detail.processed_image_url,
-      primary_label: detail.primary_label,
-      category: detail.primary_category,
-      confidence: detail.confidence,
-      created_at: detail.timestamp,
-      treatment_guide: detail.treatment_guide,
-      predictions: detail.predictions,
-    };
-  },
-
-  async deleteHistory(id: string | number): Promise<void> {
-    if (isMockMode()) {
-      mockHistoryStore = mockHistoryStore.filter((item) => String(item.id) !== String(id));
-      return;
-    }
-    await client.delete(`/api/history/${encodeURIComponent(String(id))}`);
-  },
-
-  /**
-   * Lấy dữ liệu thống kê cho Dashboard
-   */
   async getDashboardStats(): Promise<DashboardStatsResponse> {
-    if (isMockMode()) {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      
-      // Cập nhật thống kê động dựa trên mockHistoryStore
-      const total = mockHistoryStore.length + 1240;
+    if (useMockMode) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
       return {
         ...INITIAL_MOCK_DASHBOARD_STATS,
-        total_scans: total,
+        total_scans: mockHistoryStore.length + 1240,
       };
     }
 
-    const response = await client.get<DashboardStatsResponse>('/api/dashboard/stats');
+    const response = await getClient().get<DashboardStatsResponse>('/api/dashboard/stats');
     return response.data;
   },
 
-  /**
-   * Kiểm tra tình trạng kết nối tới Backend FastAPI
-   */
+  async deleteHistory(id: string | number): Promise<void> {
+    if (useMockMode) {
+      mockHistoryStore = mockHistoryStore.filter((item) => String(item.id) !== String(id));
+      return;
+    }
+
+    await getClient().delete(`/api/history/${id}`);
+  },
+
   async checkHealth(): Promise<boolean> {
     try {
-      const res = await client.get('/health', { timeout: 3000 });
+      const res = await getClient().get('/health', { timeout: 3000 });
       return res.status === 200;
     } catch {
       return false;
