@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,15 @@ import {
   RefreshControl,
   ActivityIndicator,
   Dimensions,
+  TouchableOpacity,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Layers, Flame, CheckCircle, Calendar } from 'lucide-react-native';
 import { PieChart, LineChart } from 'react-native-gifted-charts';
 import { Colors } from '../constants/colors';
 import { AppHeader } from '../components/common/AppHeader';
 import { StatCard } from '../components/dashboard/StatCard';
-import { WasteApiService } from '../services/api';
+import { WasteApiService, getApiBaseUrl, subscribeApiSettings } from '../services/api';
 import type { DashboardStatsResponse } from '../types/waste';
 import { getCategoryInfo } from '../constants/wasteCategories';
 
@@ -23,22 +25,27 @@ export const DashboardScreen: React.FC = () => {
   const [stats, setStats] = useState<DashboardStatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
+  const requestId = useRef(0);
 
   const fetchStats = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     try {
       const data = await WasteApiService.getDashboardStats();
-      setStats(data);
+      if (currentRequest === requestId.current) { setStats(data); setError(false); }
     } catch (err) {
       console.error(err);
+      if (currentRequest === requestId.current) { setStats(null); setError(true); }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (currentRequest === requestId.current) { setLoading(false); setRefreshing(false); }
     }
   }, []);
 
   useEffect(() => {
-    fetchStats();
+    return subscribeApiSettings(() => { setLoading(true); void fetchStats(); });
   }, [fetchStats]);
+
+  useFocusEffect(useCallback(() => { void fetchStats(); }, [fetchStats]));
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -76,6 +83,13 @@ export const DashboardScreen: React.FC = () => {
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Đang tải dữ liệu thống kê...</Text>
         </View>
+      ) : error ? (
+        <View style={styles.centerContainer}>
+          <Text style={styles.loadingText}>Không tải được thống kê từ {getApiBaseUrl()}. Kiểm tra backend và mạng nội bộ.</Text>
+          <TouchableOpacity onPress={() => { setLoading(true); void fetchStats(); }}>
+            <Text style={{ color: Colors.primary, marginTop: 16, fontWeight: '700' }}>Thử lại</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -96,7 +110,6 @@ export const DashboardScreen: React.FC = () => {
                 value={stats.total_scans.toLocaleString()}
                 subtitle="Đã lưu trong CSDL"
                 icon={<Layers size={22} color={Colors.primary} />}
-                trend="+12% tuần này"
               />
 
               <StatCard
@@ -108,12 +121,11 @@ export const DashboardScreen: React.FC = () => {
               />
 
               <StatCard
-                title="Độ chính xác TB (Confidence)"
+                title="Độ tin cậy trung bình"
                 value={`${stats.average_confidence}%`}
                 subtitle="Mô hình YOLOv8"
                 icon={<CheckCircle size={22} color="#2563EB" />}
                 iconBgColor="#EFF6FF"
-                trend="Đạt chuẩn cao"
               />
 
               <StatCard

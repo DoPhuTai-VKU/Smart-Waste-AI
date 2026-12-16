@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Alert,
   Platform,
   StatusBar as RNStatusBar,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -30,7 +31,19 @@ type Props = NativeStackScreenProps<RootStackParamList, 'HistoryDetail'>;
 
 export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
-  const { item } = route.params;
+  const [item, setItem] = useState(route.params.item);
+  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setDetailLoading(true);
+    WasteApiService.getHistoryDetail(route.params.item.id)
+      .then((detail) => { if (active) { setItem(detail); setDetailError(false); } })
+      .catch((error) => { if (active) { console.error(error); setDetailError(true); } })
+      .finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; };
+  }, [route.params.item.id]);
   const info = getCategoryInfo(item.category);
   const confidencePct = Math.round(item.confidence * 100);
 
@@ -84,6 +97,8 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {detailLoading && <ActivityIndicator color={Colors.primary} />}
+        {detailError && <Text style={{ color: Colors.danger, textAlign: 'center' }}>Không tải được chi tiết từ backend.</Text>}
         {/* Large Image */}
         <View style={styles.imageContainer}>
           <Image

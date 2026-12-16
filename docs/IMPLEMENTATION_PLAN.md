@@ -128,3 +128,73 @@ The YOLO class order is fixed: `banana-peel`, `glass`, `metal`, `orange-peel`, `
 - Replaced four unrelated remote Unsplash photos with local copies of four labeled images from the existing Roboflow test split: plastic bottle, paper envelope, metal can, and banana peel. The original dataset files were not changed.
 - All four JPEGs passed image validation and were included under `dist/samples` in the Frontend production build. Build, lint, and `git diff --check` passed; lint retained three unrelated warnings.
 - The current Python environment raised `RuntimeError: operator torchvision::nms does not exist` during attempted fresh model validation. The selected images are visually relevant and match dataset label files, but this turn did not verify each image's live YOLO prediction.
+
+## Dataset v2 và camera nhà máy — bắt đầu 2026-12-12
+
+Quyết định của chủ dự án: có thể thay bộ nhãn cũ; bản v2 dự kiến gồm 8 detection classes theo thứ tự `plastic`, `paper`, `cardboard`, `beverage_carton`, `metal`, `glass`, `styrofoam`, `food_scraps`. Ba kiểu nhựa được gộp vào `plastic`. Giữ nguyên export Roboflow v1 và checkpoint `backend/weights/best.pt` để so sánh/rollback. Chưa cập nhật app, API Contract hay MySQL khi model v2 chưa qua đánh giá.
+
+| Task | Trạng thái | Điều kiện hoàn thành |
+| --- | --- | --- |
+| V2-D1 Kiểm kê dữ liệu cũ và chuẩn hóa 8 nhãn | IN PROGRESS | Manifest có số ảnh/box theo split; giữ test tách biệt; ghi ngoại lệ nhãn |
+| V2-D2 Chọn và tải dữ liệu nhà máy | IN PROGRESS | Nguồn, quyền sử dụng, mapping và ảnh/nhãn được kiểm tra; không tải gói quá lớn nếu có thể chọn tập con |
+| V2-D3 Bổ sung giấy, thủy tinh, xốp và rác thực phẩm đa dạng | TODO | Có dữ liệu đủ cho từng class; không biến vật thể khác thành background do thiếu nhãn |
+| V2-Q1 Đánh giá chất lượng dataset | TODO | Không file lỗi, box ngoài ảnh, ảnh trùng qua split hoặc class không có mẫu; kiểm tra ảnh mẫu thủ công |
+| V2-M1 Train YOLOv8s trên dataset v2 | BLOCKED bởi V2-D2/D3/Q1 | Checkpoint mới tách riêng; ghi cấu hình, thời gian và metrics từng class |
+| V2-M2 Kiểm tra thực tế và so sánh với model cũ | BLOCKED bởi V2-M1 | Đánh giá cùng tập cũ đã ánh xạ và video camera độc lập; không tự thay model đang chạy nếu giảm chất lượng |
+| V2-I1 Tích hợp Backend, MySQL, API Contract, Frontend | BLOCKED bởi V2-M2 | Không DROP; giữ lịch sử cũ; cập nhật category key/màu/hướng dẫn đồng bộ và kiểm tra end-to-end |
+
+Đã kiểm tra trực tiếp: bản v1 có 2.723 train, 628 val, 616 test ảnh. Script `ai_training/build_dataset_v2.py` tạo bản dẫn xuất riêng dưới `ai_training/dataset/v2` (bị Git ignore), kiểm tra YOLO box, ảnh đọc được, class mapping, ảnh trùng bằng SHA-256 và ưu tiên test/val khi gặp trùng split. Ở bản v1 có **hai cặp ảnh trùng byte nhưng nhãn mâu thuẫn trong train**: ảnh `metal-129` là lon kim loại nhưng một bản ghi `glass`; ảnh `plastic-414` là hộp nhựa nhưng một bản ghi `glass`. Đã xem ảnh gốc, cấu hình loại hai bản gán `glass` sai ở v2; không sửa dataset v1. Bản dẫn xuất hiện có 2.721 train, 628 val, 616 test ảnh, nhưng `cardboard` và `beverage_carton` vẫn bằng 0 nên **chưa đủ để train 8 class**.
+
+Nguồn bổ sung đầu tiên: [SortWaste](https://sortwaste.di.ubi.pt/), ảnh camera nhìn xuống dây chuyền. ZIP đầy đủ khoảng 12,4 GB, nhưng máy chủ hỗ trợ HTTP Range. `fetch_sortwaste_subset.py` đã chọn cố định 250 train, 50 val, 50 test frame; bước đọc nhãn chỉ tải 5,8 MB và dự kiến thêm 4.377 box nhựa, 1.371 hộp nhiều lớp, 208 bìa carton, 156 kim loại. Ảnh được tải cục bộ vào thư mục ignored; cần xác minh lại nguồn giấy phép trước khi tái phân phối ảnh. Các nguồn Roboflow [waste conveyor](https://universe.roboflow.com/purdue-university-ojtm4/waste-conveyor) và [food waste detection](https://universe.roboflow.com/food-1b74y/food-waste-detection-jghxg) ghi CC BY 4.0 nhưng API tải export từ terminal trả 401 khi chưa có khóa truy cập. Việc này không làm mất file hiện có hoặc phát sinh chi phí.
+
+### Cập nhật V2-D2 — 2026-12-12
+
+- Đã tải đủ 350 frame SortWaste được chọn (250 train, 50 val, 50 test), chỉ nhận khoảng 692 MB dữ liệu ảnh qua HTTP Range; SHA/CRC của mỗi member được kiểm tra khi tải. Bản ZIP đầy đủ 12,4 GB không được lưu vào máy.
+- Nguồn SortWaste chỉ có hai chuỗi video trong các split. Để giảm rò rỉ thời gian, bản v2 bỏ frame train/val nằm trong khoảng 50 số frame so với split ưu tiên cao hơn (test > val > train). Có 36 frame bị loại vì điều kiện này. Các split vẫn cùng bối cảnh/video, nên mAP trên bộ này **không đại diện độc lập** cho camera mới; cần test thêm video riêng.
+- Dataset v2 tạm thời có **4.279 ảnh**: train 2.938, val 675, test 666. Train có đủ cả 8 class: plastic 3.093 box, paper 468, cardboard 114, beverage_carton 824, metal 461, glass 352, styrofoam 474, food_scraps 1.246. Manifest nằm ở `ai_training/dataset/v2/manifest.json` (bị Git ignore).
+- SortWaste công bố công khai để nghiên cứu nhưng trang chính thức và repo không ghi rõ license tái phân phối ảnh; chỉ dùng cục bộ, không commit/push ảnh. Hai nguồn Roboflow đã yêu cầu người dùng tải bản YOLOv8 ZIP qua trang web có đăng nhập. Chưa train hoặc thay checkpoint chạy thật trước khi nhập, kiểm tra và gộp hai nguồn này.
+
+### Cập nhật V2-D3/Q1/M1 — 2026-12-12
+
+- Đã nhận và kiểm tra CRC toàn bộ hai ZIP do chủ dự án tải: Food Waste Detection v11 (7.622 ảnh export, 32 nhãn gốc) và Waste Conveyor v1 (1.088 ảnh export, 5 nhãn gốc). Mỗi ảnh train gốc có khoảng ba biến thể tăng cường; `import_roboflow_v2.py` chọn tối đa một biến thể để tránh đếm trùng.
+- Food v11 có ảnh trái cây nguyên vẹn chụp như hàng hóa. Loại toàn ảnh có `Apple`, `Pear`, `Orange`, `Tomato`, `Potato` hoặc `Other-waste`; 26 nhãn thức ăn thừa, vỏ, lõi, xương, vỏ trứng... được ánh xạ sang `food_scraps`. Chỉ chọn ảnh có box hợp lệ. Tách Food theo chuỗi video/ngày chụp thay vì split Roboflow vì các frame cùng chuỗi nằm ở cả ba split gốc; tập dẫn xuất có 1.200 train, 310 val, 307 test. Kiểm tra các nhóm cảnh không giao nhau giữa split. Một cặp dHash gần nhau thuộc hai ngày quay khác nhau đã được xem bằng mắt và là hai khay/đồ vật khác nhau.
+- Waste Conveyor có frame lân cận của cùng hai video trong cả train/val/test Roboflow. Dùng tối đa một biến thể của mỗi 459 ảnh gốc **chỉ trong train**; không báo cáo điểm test từ nguồn này. Một ảnh nhãn rỗng bị loại khi build.
+- Dataset v2 hợp nhất có **6.554 ảnh**: train 4.596, val 985, test 973. Số box train theo thứ tự 8 class: plastic 3.612, paper 574, cardboard 222, beverage_carton 824, metal 564, glass 790, styrofoam 474, food_scraps 5.728. Không có ảnh trùng byte giữa các split; 36 frame SortWaste sát nhau giữa split bị loại. `ai_training/train.py --data ai_training/dataset/v2/data.yaml --check-only` đạt.
+- Đã bắt đầu train **YOLOv8s mới** từ checkpoint nền `yolov8s.pt`, 100 epochs, tên run `smart_waste_yolo_v2_8class`. Chưa có metrics, chưa thay `backend/weights/best.pt`, Backend/Frontend/MySQL/API Contract. Sau train cần đánh giá val/test từng class và video webcam riêng trước khi tích hợp.
+
+Lệnh tái tạo trên máy có hai ZIP ở `ai_training/dataset/incoming/` và bản v1 ở `../dataset.v1i.yolov8` (chỉ chạy import/build khi chưa có thư mục output; script không ghi đè dữ liệu):
+
+```powershell
+.\backend\venv\python.exe ai_training\fetch_sortwaste_subset.py
+.\backend\venv\python.exe ai_training\import_roboflow_v2.py
+.\backend\venv\python.exe ai_training\build_dataset_v2.py
+.\backend\venv\python.exe ai_training\train.py --data ai_training\dataset\v2\data.yaml --check-only
+.\backend\venv\python.exe ai_training\train.py --data ai_training\dataset\v2\data.yaml --epochs 100 --name smart_waste_yolo_v2_8class --weights yolov8s.pt
+.\backend\venv\python.exe ai_training\evaluate_v2.py --weights runs\detect\smart_waste_yolo_v2_8class\weights\best.pt
+```
+
+Nguồn/đầu ra lớn nằm trong `ai_training/dataset/` và `runs/`, đều bị Git ignore. Không chạy lại train khi run hiện tại chưa kết thúc. `best.pt` của Backend vẫn là bản 7 class cho đến khi đánh giá xong và cập nhật đồng bộ ứng dụng.
+
+Theo dõi run hiện tại: epoch 1 hoàn thành trong 381 giây, validation mAP@50 = 0,257 và mAP@50–95 = 0,138. Đây là kết quả khởi đầu khi đầu nhận diện 8 class còn mới, **không phải kết quả cuối**. Tiến độ nằm trong `runs/detect/smart_waste_yolo_v2_8class/results.csv`; quá trình 100 epoch dự kiến kéo dài nhiều giờ trên RTX 4050 laptop. Việc train phải kết thúc và `best.pt` mới được đánh giá trên test trước khi dùng trong ứng dụng.
+
+### Kết quả train và test v2 — 2026-12-13
+
+- Run YOLOv8s 8 class kết thúc thành công 100/100 epoch. Checkpoint tốt nhất nằm ở `runs/detect/smart_waste_yolo_v2_8class/weights/best.pt`; validation tốt nhất tại epoch 59: mAP@50 = 0,615, mAP@50–95 = 0,430. Epoch 100 thấp hơn (0,604 và 0,415), vì vậy không dùng `last.pt`.
+- `ai_training/evaluate_v2.py` đã đánh giá `best.pt` trên 973 ảnh test tách riêng: precision 0,654; recall 0,608; mAP@50 0,648; mAP@50–95 0,443. Báo cáo chi tiết tại `runs/detect/smart_waste_yolo_v2_test/metrics_summary.json`.
+- mAP@50 test theo class: plastic 0,761; paper 0,842; cardboard **0,241**; beverage_carton 0,636; metal 0,634; glass 0,677; styrofoam 0,891; food_scraps **0,502**. Recall cardboard chỉ 0,217; food_scraps 0,414; glass 0,489. Chất lượng không đồng đều, cần cải thiện trước khi thay checkpoint chạy thật.
+- Thử trực tiếp trên ảnh hộp nhựa trong `D:\Download\vn-11134207-7r98o-lqkmh0961po776.jpg`: model cũ đoán `styrofoam` 0,706; v2 đoán sai một vùng logo nhỏ là `beverage_carton` 0,514 và không phát hiện cả hộp nhựa ở ngưỡng 0,25. Bốn ảnh mẫu trong Frontend: v2 đúng `food_scraps`, `metal`, `paper`, `plastic` tương ứng, nhưng chai nhựa chỉ 0,368 (dưới ngưỡng API mặc định 0,5). Đây là kiểm tra định tính nhỏ, không chứng minh chất lượng tổng quát.
+- **Quyết định triển khai:** chưa thay `backend/weights/best.pt`, chưa đổi category trong Backend/MySQL/Frontend/API Contract. Cần bổ sung ảnh cardboard và nhựa hộp trong bối cảnh gần camera mục tiêu, rà nhãn Food/SortWaste, sau đó fine-tune tiếp checkpoint v2 và đánh giá lại. Giữ lịch sử dữ liệu và model 7 class hiện hành.
+
+### So sánh công bằng hơn trên cùng bộ test cũ — 2026-12-13
+
+Đã chạy lại checkpoint cũ trên chính 616 ảnh test Roboflow v1; kết quả khớp báo cáo trước: P 0,782; R 0,770; mAP@50 0,812; mAP@50–95 0,607. Tạo tập đánh giá dẫn xuất bằng hard link tới **đúng 616 ảnh đó**, chỉ ánh xạ banana-peel/orange-peel thành food_scraps theo taxonomy v2, rồi chạy checkpoint mới: P 0,798; R 0,751; mAP@50 0,795; mAP@50–95 0,568. Hai con số tổng không hoàn toàn so trực tiếp được vì model cũ có 7 class, model mới có 6 class xuất hiện trong bộ test đã gộp nhãn.
+
+| Class chung | mAP@50 cũ | mAP@50 v2 | Recall cũ | Recall v2 |
+| --- | ---: | ---: | ---: | ---: |
+| glass | 0,726 | 0,677 | 0,560 | 0,467 |
+| metal | 0,736 | 0,712 | 0,717 | 0,759 |
+| paper | 0,880 | 0,843 | 0,845 | 0,845 |
+| plastic | 0,717 | 0,745 | 0,636 | 0,670 |
+| styrofoam | 0,859 | 0,890 | 0,879 | 0,879 |
+
+Trung bình mAP@50 riêng năm class chung giảm nhẹ khoảng 0,784 → 0,773. Nhãn food_scraps v2 trên 616 ảnh cũ đạt mAP@50 0,906, nhưng không được đặt ngang như một class tương đương hoàn toàn với hai nhãn banana-peel/orange-peel cũ. Báo cáo máy: `runs/detect/smart_waste_old_test_recheck/metrics_summary.json` và `runs/detect/smart_waste_v2_on_old_test/metrics_summary.json`. Bộ test v2 973 ảnh còn gồm cảnh băng chuyền và thức ăn thừa khó hơn nên mAP@50 0,648 của nó không thể so trực tiếp với 0,812 của bộ test v1.

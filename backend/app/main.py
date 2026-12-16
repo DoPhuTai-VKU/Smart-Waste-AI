@@ -21,7 +21,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Cấu hình CORS cho phép Frontend React (Vite) giao tiếp thông suốt
+# CORS chỉ cần cho trình duyệt; ứng dụng Expo native không dùng chính sách CORS.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -57,11 +57,3 @@ def read_root():
 @app.get("/health")
 def health_check():
     return {"status": "ok", "service": "smart-waste-backend"}
-
-# =========================================================================
-# THÀNH VIÊN 1 KẾT NỐI CÁC ROUTER TẠI ĐÂY:
-# from app.routers import predict, history, dashboard
-# app.include_router(predict.router, prefix="/api", tags=["Prediction"])
-# app.include_router(history.router, prefix="/api", tags=["History"])
-# app.include_router(dashboard.router, prefix="/api", tags=["Dashboard"])
-# =========================================================================

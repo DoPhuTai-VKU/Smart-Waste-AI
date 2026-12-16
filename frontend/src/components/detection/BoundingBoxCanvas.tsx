@@ -28,21 +28,25 @@ export const BoundingBoxCanvas: React.FC<BoundingBoxCanvasProps> = ({
     );
   };
 
-  const scaleX = containerSize.width > 0 ? containerSize.width / naturalSize.width : 1;
-  const scaleY = containerSize.height > 0 ? containerSize.height / naturalSize.height : 1;
+  const scale = Math.min(
+    containerSize.width / naturalSize.width,
+    containerSize.height / naturalSize.height,
+  );
+  const offsetX = (containerSize.width - naturalSize.width * scale) / 2;
+  const offsetY = (containerSize.height - naturalSize.height * scale) / 2;
 
   return (
     <View style={styles.container} onLayout={onImageLayout}>
       <Image source={{ uri: imageUri }} style={styles.image} resizeMode="contain" />
 
-      {containerSize.width > 0 &&
+      {containerSize.width > 0 && containerSize.height > 0 &&
         predictions.map((pred, index) => {
           if (!pred.bbox || pred.bbox.length < 4) return null;
           const [x1, y1, x2, y2] = pred.bbox;
-          const left = x1 * scaleX;
-          const top = y1 * scaleY;
-          const width = (x2 - x1) * scaleX;
-          const height = (y2 - y1) * scaleY;
+          const left = offsetX + x1 * scale;
+          const top = offsetY + y1 * scale;
+          const width = (x2 - x1) * scale;
+          const height = (y2 - y1) * scale;
 
           const info = getCategoryInfo(pred.category);
           const boxColor = info.chartColor || '#059669';

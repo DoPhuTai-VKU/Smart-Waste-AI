@@ -50,17 +50,22 @@ Smart Waste AI/
 # 1. Đi vào thư mục frontend
 cd frontend
 
-# 2. Khởi chạy Expo Dev Server
-npx expo start
+# 2. Cài đúng dependencies sau khi cập nhật repository
+npm.cmd ci
+
+# 3. Khởi chạy Expo Dev Server
+npm.cmd start
 ```
 
 ### 2. Trải nghiệm trên thiết bị:
 * **Điện thoại thật (Android / iOS)**: Cài ứng dụng **Expo Go** từ Google Play hoặc App Store, sau đó dùng camera/Expo Go quét mã QR hiển thị trên terminal.
 * **Máy ảo Android**: Nhấn phím `a` trên terminal để mở máy ảo Android Studio.
 * **Máy ảo iOS**: Nhấn phím `i` trên terminal (dành cho macOS).
-* **Trình duyệt Web (Preview)**: Nhấn phím `w` trên terminal.
+* Phiên bản hiện tại dành cho Android và iOS; chưa cài dependencies để chạy bản Web Preview.
 
 *(Ứng dụng có sẵn nút chuyển đổi linh hoạt giữa **Demo Mock API** và **Live FastAPI** kèm nút cài đặt IP Backend ngay trên Header)*.
+
+Để dùng **Live FastAPI trên điện thoại thật**, cho điện thoại và máy chạy Backend cùng mạng nội bộ. Chạy Backend bằng `--host 0.0.0.0`, rồi chuyển Mock sang Live. Trong Expo Go chạy qua LAN, ứng dụng tự lấy IP máy tính từ địa chỉ máy chủ Expo và dùng cổng 8000; nếu không tự kết nối, nhấn nút **API** cạnh Mock/Live để nhập `http://IP_MAY_TINH:8000`. Có thể tìm IPv4 bằng `ipconfig` và thử `http://IP_MAY_TINH:8000/health` trên trình duyệt điện thoại. Địa chỉ và chế độ được lưu trên thiết bị. Camera hiện chụp ảnh để nhận diện; chưa chạy suy luận liên tục trên video.
 
 ---
 
@@ -70,7 +75,7 @@ cd backend
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+venv\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 👉 Swagger API Docs tại: `http://localhost:8000/docs`
 

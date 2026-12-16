@@ -1,4 +1,7 @@
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import type {
   DashboardStatsResponse,
   HistoryItem,
@@ -13,19 +16,62 @@ import {
 
 // Địa chỉ mặc định tới FastAPI Backend (dùng 10.0.2.2 cho Android Emulator, localhost cho iOS/web)
 // Có thể tùy chỉnh qua biến toàn cục hoặc UI
-let API_BASE_URL = 'http://10.0.2.2:8000'; // Chuẩn cho Android Emulator kết nối máy chủ localhost
+let API_BASE_URL = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
 let useMockMode = true; // Mặc định bật chế độ Mock để App chạy mượt mà độc lập
+const settingsListeners = new Set<() => void>();
+const notifySettingsChanged = () => settingsListeners.forEach((listener) => listener());
+
+const getExpoLanApiUrl = (): string | null => {
+  const hostUri = Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost;
+  const host = hostUri?.match(/^(?:https?:\/\/)?((?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:\/|$)/)?.[1];
+  if (!host) return null;
+  const [first, second] = host.split('.').map(Number);
+  const isPrivate = first === 10 || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168);
+  return isPrivate ? `http://${host}:8000` : null;
+};
+
+export const subscribeApiSettings = (listener: () => void) => {
+  settingsListeners.add(listener);
+  return () => { settingsListeners.delete(listener); };
+};
+
+export const loadApiSettings = async () => {
+  try {
+    const [savedUrl, savedMode] = await Promise.all([
+      AsyncStorage.getItem('smart-waste-api-url'),
+      AsyncStorage.getItem('smart-waste-mock-mode'),
+    ]);
+    const expoLanUrl = getExpoLanApiUrl();
+    API_BASE_URL = savedUrl || expoLanUrl || API_BASE_URL;
+    if (savedUrl && expoLanUrl && savedUrl !== expoLanUrl) {
+      try {
+        await axios.get(`${savedUrl}/health`, { timeout: 2000 });
+      } catch {
+        API_BASE_URL = expoLanUrl;
+        await AsyncStorage.setItem('smart-waste-api-url', expoLanUrl);
+      }
+    }
+    if (savedMode !== null) useMockMode = savedMode === 'true';
+  } catch (error) {
+    console.warn('Could not load API settings:', error);
+  }
+};
 
 let mockHistoryStore: HistoryItem[] = [...INITIAL_MOCK_HISTORY];
 
 export const getApiBaseUrl = () => API_BASE_URL;
 export const setApiBaseUrl = (url: string) => {
   API_BASE_URL = url.trim().replace(/\/$/, '');
+  void AsyncStorage.setItem('smart-waste-api-url', API_BASE_URL).catch(console.warn);
+  notifySettingsChanged();
 };
 
 export const isMockMode = () => useMockMode;
 export const setMockMode = (enabled: boolean) => {
   useMockMode = enabled;
+  void AsyncStorage.setItem('smart-waste-mock-mode', String(enabled)).catch(console.warn);
+  notifySettingsChanged();
 };
 
 const getClient = () => {
@@ -65,6 +111,7 @@ export const WasteApiService = {
     });
 
     const response = await getClient().post<PredictionResponse>('/api/predict', formData, {
+      timeout: 120000,
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -124,6 +171,27 @@ export const WasteApiService = {
       params,
     });
     return response.data;
+  },
+
+  async getHistoryDetail(id: string | number): Promise<HistoryItem> {
+    if (useMockMode) {
+      const item = mockHistoryStore.find((entry) => String(entry.id) === String(id));
+      if (!item) throw new Error('Không tìm thấy lượt nhận diện');
+      return item;
+    }
+    const response = await getClient().get<PredictionResponse>(`/api/history/${encodeURIComponent(String(id))}`);
+    const detail = response.data;
+    return {
+      id: detail.id,
+      original_image_url: detail.original_image_url,
+      processed_image_url: detail.processed_image_url,
+      primary_label: detail.primary_label,
+      category: detail.primary_category,
+      confidence: detail.confidence,
+      created_at: detail.timestamp,
+      treatment_guide: detail.treatment_guide,
+      predictions: detail.predictions,
+    };
   },
 
   async getDashboardStats(): Promise<DashboardStatsResponse> {

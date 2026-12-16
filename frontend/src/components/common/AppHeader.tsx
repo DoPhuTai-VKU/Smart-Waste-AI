@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -18,12 +18,13 @@ import {
   setMockMode,
   getApiBaseUrl,
   setApiBaseUrl,
+  subscribeApiSettings,
+  WasteApiService,
 } from '../../services/api';
 
 interface AppHeaderProps {
   title: string;
   subtitle?: string;
-  onRefresh?: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({ title, subtitle }) => {
@@ -32,16 +33,28 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, subtitle }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverUrl, setServerUrl] = useState(getApiBaseUrl());
 
+  useEffect(() => subscribeApiSettings(() => {
+    setMockActive(isMockMode());
+    setServerUrl(getApiBaseUrl());
+  }), []);
+
   const handleToggleMock = () => {
     const next = !mockActive;
     setMockMode(next);
     setMockActive(next);
   };
 
-  const handleSaveSettings = () => {
-    setApiBaseUrl(serverUrl);
+  const handleSaveSettings = async () => {
+    const url = serverUrl.trim().replace(/\/$/, '');
+    if (!/^https?:\/\/[^/\s]+(?::\d+)?$/.test(url)) {
+      Alert.alert('Địa chỉ không hợp lệ', 'Nhập địa chỉ dạng http://IP_MAY_TINH:8000');
+      return;
+    }
+    setApiBaseUrl(url);
     setSettingsOpen(false);
-    Alert.alert('Thành công', `Đã lưu địa chỉ Backend: ${serverUrl}`);
+    if (!isMockMode() && !(await WasteApiService.checkHealth())) {
+      Alert.alert('Chưa kết nối được', `Không mở được ${url}/health. Kiểm tra Wi-Fi và backend.`);
+    }
   };
 
   // Tính khoảng cách an toàn tránh Status Bar, camera nốt ruồi và notch trên mọi dòng máy
@@ -88,9 +101,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ title, subtitle }) => {
           <TouchableOpacity
             style={styles.settingsButton}
             onPress={() => setSettingsOpen(true)}
+            accessibilityLabel="Cài đặt địa chỉ API"
             activeOpacity={0.75}
           >
             <Settings2 size={16} color={Colors.textMuted} />
+            <Text style={{ color: Colors.textMuted, fontSize: 11, fontWeight: '700' }}>API</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -216,6 +231,9 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   settingsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     padding: 6,
     borderRadius: 14,
     backgroundColor: Colors.background,

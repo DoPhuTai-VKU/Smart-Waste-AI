@@ -9,7 +9,7 @@ Tài liệu này được soạn thảo bởi **Thành viên 2 (Frontend & Syste
 * **Base URL mặc định**: `http://localhost:8000`
 * **Content-Type chung**: `application/json` (ngoại trừ API upload ảnh là `multipart/form-data`)
 * **Chế độ kiểm thử phía Frontend**:
-  * Frontend có sẵn bộ chuyển đổi **Demo Mock API** và **Live FastAPI** tại Header hoặc thông qua file `.env` (`VITE_USE_MOCK=false`).
+  * Ứng dụng Expo có bộ chuyển đổi **Demo Mock API** và **Live FastAPI** tại Header. Địa chỉ Backend được nhập trong phần cài đặt và lưu trên thiết bị. Điện thoại thật dùng địa chỉ IP nội bộ của máy chạy FastAPI; `10.0.2.2` chỉ dành cho máy ảo Android.
 
 ---
 

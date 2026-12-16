@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -18,7 +19,7 @@ import type { MainTabParamList, RootStackParamList } from '../types/navigation';
 import { Colors } from '../constants/colors';
 import { AppHeader } from '../components/common/AppHeader';
 import { CategoryBadge } from '../components/common/CategoryBadge';
-import { WasteApiService } from '../services/api';
+import { WasteApiService, getApiBaseUrl, subscribeApiSettings } from '../services/api';
 import type { HistoryItem } from '../types/waste';
 import { DEFAULT_WASTE_CATEGORIES } from '../constants/wasteCategories';
 
@@ -33,37 +34,42 @@ export const HistoryScreen: React.FC<Props> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [error, setError] = useState(false);
+  const requestId = useRef(0);
 
-  const fetchHistory = useCallback(async (resetPage = false) => {
+  const fetchHistory = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     try {
-      const targetPage = resetPage ? 1 : page;
       const res = await WasteApiService.getHistory({
-        page: targetPage,
+        page: 1,
         limit: 10,
         category: selectedCategory,
         search,
       });
 
-      setItems(res.items);
-      setTotal(res.total);
-      if (resetPage) setPage(1);
+      if (currentRequest === requestId.current) {
+        setItems(res.items);
+        setTotal(res.total);
+        setError(false);
+      }
     } catch (err) {
       console.error(err);
+      if (currentRequest === requestId.current) { setItems([]); setTotal(0); setError(true); }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (currentRequest === requestId.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [page, selectedCategory, search]);
+  }, [selectedCategory, search]);
 
   useEffect(() => {
-    fetchHistory(true);
-  }, [selectedCategory, search]);
+    return subscribeApiSettings(() => { setLoading(true); void fetchHistory(); });
+  }, [fetchHistory]);
+
+  useFocusEffect(useCallback(() => { void fetchHistory(); }, [fetchHistory]));
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchHistory(true);
+    void fetchHistory();
   };
 
   const categoriesFilterList = [
@@ -158,6 +164,14 @@ export const HistoryScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>Đang tải lịch sử...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyTitle}>Không tải được lịch sử từ backend</Text>
+          <Text style={styles.emptySubtitle}>Đang gọi {getApiBaseUrl()}. Kiểm tra backend và mạng nội bộ.</Text>
+          <TouchableOpacity onPress={() => { setLoading(true); void fetchHistory(); }}>
+            <Text style={{ color: Colors.primary, marginTop: 16, fontWeight: '700' }}>Thử lại</Text>
+          </TouchableOpacity>
         </View>
       ) : items.length === 0 ? (
         <View style={styles.emptyContainer}>

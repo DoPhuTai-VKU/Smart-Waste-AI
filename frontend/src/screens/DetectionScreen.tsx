@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Asset } from 'expo-asset';
 import {
   Camera,
   ImageIcon,
@@ -36,12 +37,31 @@ type Props = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
+const QUICK_SAMPLES = [
+  { name: 'Chai nhựa', asset: require('../../assets/samples/plastic-bottle.jpg') },
+  { name: 'Giấy', asset: require('../../assets/samples/paper-envelope.jpg') },
+  { name: 'Lon kim loại', asset: require('../../assets/samples/metal-can.jpg') },
+  { name: 'Vỏ chuối', asset: require('../../assets/samples/banana-peel.jpg') },
+];
+
 export const DetectionScreen: React.FC<Props> = ({ navigation, route }) => {
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
   const [result, setResult] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState('');
   const [viewMode, setViewMode] = useState<'processed' | 'canvas'>('processed');
+
+  const selectSample = async (assetModule: number) => {
+    try {
+      const asset = await Asset.fromModule(assetModule).downloadAsync();
+      if (!asset.localUri) throw new Error('Sample image is unavailable');
+      setSelectedImageUri(asset.localUri);
+      setResult(null);
+    } catch (error) {
+      console.error(error);
+      Alert.alert('Lỗi', 'Không mở được ảnh mẫu trên thiết bị.');
+    }
+  };
 
   // Nhận ảnh nếu chụp từ CameraScreen
   useEffect(() => {
@@ -192,34 +212,14 @@ export const DetectionScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.samplesSection}>
               <Text style={styles.samplesTitle}>Hoặc thử nhanh với mẫu ảnh:</Text>
               <View style={styles.samplesGrid}>
-                {[
-                  {
-                    name: 'Chai nhựa',
-                    uri: 'https://images.unsplash.com/photo-1595278069441-2cf29f8005a4?auto=format&fit=crop&w=400&q=80',
-                  },
-                  {
-                    name: 'Thùng carton',
-                    uri: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=400&q=80',
-                  },
-                  {
-                    name: 'Lon nhôm',
-                    uri: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=400&q=80',
-                  },
-                  {
-                    name: 'Vỏ chuối',
-                    uri: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=400&q=80',
-                  },
-                ].map((sample, i) => (
+                {QUICK_SAMPLES.map((sample, i) => (
                   <TouchableOpacity
                     key={i}
                     style={styles.sampleItem}
-                    onPress={() => {
-                      setSelectedImageUri(sample.uri);
-                      setResult(null);
-                    }}
+                    onPress={() => { void selectSample(sample.asset); }}
                     activeOpacity={0.8}
                   >
-                    <Image source={{ uri: sample.uri }} style={styles.sampleImage} />
+                    <Image source={sample.asset} style={styles.sampleImage} />
                     <View style={styles.sampleOverlay}>
                       <Text style={styles.sampleText}>{sample.name}</Text>
                     </View>
