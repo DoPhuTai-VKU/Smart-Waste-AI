@@ -1,8 +1,7 @@
-"""Train YOLOv8s on the original export or a reviewed dataset v2.
+"""Train YOLOv8s on the original seven-class waste dataset.
 
 Examples from repository root:
   backend/venv/python.exe ai_training/train.py
-  backend/venv/python.exe ai_training/train.py --data ai_training/dataset/v2/data.yaml --name smart_waste_yolo_v2
 """
 
 import argparse
